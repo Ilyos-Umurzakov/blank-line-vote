@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Blank Line · Vote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0907; --fg:#f1ead9; --dim:#8f8676; --amber:#ffb35c; --line:#2a241d; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--fg); font:16px/1.4 Inter, system-ui, sans-serif;
+         padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+         display:flex; flex-direction:column; gap:22px; max-width:520px; margin-inline:auto; }
+  .kicker { font:500 12px "IBM Plex Mono", ui-monospace, monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--amber); }
+  h1 { font:400 clamp(44px, 13vw, 64px)/.92 "League Gothic", Impact, sans-serif; text-transform:uppercase; margin:0; text-wrap:balance; }
+  h1 em { font-style:normal; color:var(--amber); }
+  .opts { display:flex; flex-direction:column; gap:10px; }
+  button { appearance:none; border:1px solid var(--line); background:#15110d; color:var(--fg); border-radius:14px;
+           padding:18px 20px; font:400 30px/1 "League Gothic", Impact, sans-serif; letter-spacing:.02em; text-align:left;
+           display:flex; justify-content:space-between; align-items:center; transition:background .15s, border-color .15s, transform .1s; }
+  button:active { transform:scale(.98); }
+  button.on { background:var(--amber); border-color:var(--amber); color:#120d07; }
+  button .tick { font:600 14px Inter, sans-serif; opacity:0; }
+  button.on .tick { opacity:1; }
+  .note { color:var(--dim); font-size:14px; min-height:1.4em; }
+  .foot { margin-top:auto; font:500 11px "IBM Plex Mono", monospace; color:var(--dim); letter-spacing:.08em; text-transform:uppercase; }
+</style>
+</head>
+<body>
+  <div class="kicker">IAS 37 · your estimate</div>
+  <h1>How much will BP have paid by <em>2018</em>?</h1>
+  <div class="opts" id="opts"></div>
+  <div class="note" id="note">Tap one. You can change your mind.</div>
+  <div class="foot">Accounting for Finance · WiSe 26 · The Blank Line</div>
+<script>
+  const BUCKETS = ["under $20 bn", "$20–40 bn", "$40–60 bn", "$60–80 bn", "over $80 bn"];
+  const q = new URLSearchParams(location.search);
+  const topic = (q.get("t") || "").replace(/[^A-Za-z0-9_-]/g, ""), session = (q.get("s") || "").slice(0, 40);
+  const note = document.getElementById("note"), opts = document.getElementById("opts");
+  const store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch { v = null; } return v; };
+  let device = store("bl-device");
+  if (!device) { device = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store("bl-device", device); }
+  let mine = store(`bl-vote-${session}`);
+  const buttons = BUCKETS.map((label, i) => {
+    const b = document.createElement("button");
+    const l = document.createElement("span"); l.textContent = label;
+    const t = document.createElement("span"); t.className = "tick"; t.textContent = "your vote ✓";
+    b.append(l, t); b.onclick = () => vote(i); opts.append(b); return b;
+  });
+  const paint = () => buttons.forEach((b, i) => b.classList.toggle("on", String(i) === mine));
+  paint();
+  if (!topic || !session) { note.textContent = "Scan the QR code on the screen to vote."; buttons.forEach((b) => b.disabled = true); }
+  async function vote(i) {
+    note.textContent = "Sending…";
+    try {
+      const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body: JSON.stringify({ s: session, d: device, v: i }) });
+      if (!r.ok) throw new Error(r.status);
+      mine = String(i); store(`bl-vote-${session}`, mine); paint();
+      note.textContent = "Counted. Watch the stacks on the screen.";
+    } catch { note.textContent = "Couldn't send. Check your connection and tap again."; }
+  }
+</script>
+</body>
+</html>
